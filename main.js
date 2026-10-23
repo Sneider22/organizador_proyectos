@@ -2,6 +2,7 @@
 class ProjectManager {
     constructor() {
         this.tasks = this.loadTasks();
+        this.projectName = localStorage.getItem('projectName') || DEFAULT_PROJECT_NAME;
         this.charts = {};
         this.currentEditingTask = null;
         this.initializeDefaultTasks();
@@ -10,11 +11,53 @@ class ProjectManager {
         this.updateStats();
         this.initializeCharts();
         this.initializeTheme();
+        this.initializeProjectName();
+    }
+
+    // Guarda, vuelve a dibujar la lista y actualiza cifras y gráficos
+    refresh() {
+        this.saveTasks();
+        this.renderTasks();
+        this.updateStats();
+        this.updateCharts();
+    }
+
+    // Nombre del proyecto: se edita haciendo clic en el título
+    initializeProjectName() {
+        const title = document.getElementById('projectName');
+        this.showProjectName();
+
+        title.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === 'Escape') {
+                e.preventDefault();
+                if (e.key === 'Escape') title.textContent = this.projectName;
+                title.blur();
+            }
+        });
+        // Al pegar, solo texto (sin formato)
+        title.addEventListener('paste', (e) => {
+            e.preventDefault();
+            document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+        });
+        title.addEventListener('blur', () => {
+            this.setProjectName(title.textContent);
+            this.showProjectName();
+        });
+    }
+
+    showProjectName() {
+        document.getElementById('projectName').textContent = this.projectName;
+        document.title = `${this.projectName} · Organizador de Proyectos`;
+    }
+
+    setProjectName(name) {
+        this.projectName = name.replace(/\s+/g, ' ').trim().slice(0, 60) || DEFAULT_PROJECT_NAME;
+        localStorage.setItem('projectName', this.projectName);
     }
 
     // Inicializar tareas por defecto
     initializeDefaultTasks() {
-        if (this.tasks.length === 0) {
+        if (!this.tasks) {
             const defaultTasks = [
                 { id: 1, name: "Planificación Inicial", priority: "high", hours: 4, status: "completed" },
                 { id: 2, name: "Investigación", priority: "high", hours: 6, status: "in-progress" },
@@ -31,17 +74,18 @@ class ProjectManager {
         }
     }
 
-    // Reiniciar a actividades predeterminadas
-    resetToDefaultTasks() {
-        if (confirm('¿Estás seguro de que quieres reiniciar a las actividades predeterminadas? Se perderán todas las actividades actuales.')) {
-            localStorage.removeItem('projectTasks');
-            this.tasks = [];
-            this.initializeDefaultTasks();
-            this.renderTasks();
-            this.updateStats();
-            this.updateCharts();
-            alert('Actividades reiniciadas a las predeterminadas');
-        }
+    // Reiniciar a actividades de ejemplo, con confirmación propia
+    async resetToDefaultTasks() {
+        const ok = await askConfirm(
+            'Reiniciar actividades',
+            'Se reemplazarán todas tus actividades por las de ejemplo. Si quieres conservarlas, descarga antes un respaldo.',
+            'Reiniciar'
+        );
+        if (!ok) return;
+        this.tasks = null;
+        this.initializeDefaultTasks();
+        this.refresh();
+        showToast('Se cargaron las actividades de ejemplo');
     }
 
     // Inicializar event listeners
@@ -148,7 +192,7 @@ class ProjectManager {
             // Cerrar modal
             closeAddModal();
         } else {
-            alert('Por favor complete el nombre de la actividad');
+            fieldError(nameInput, 'Escribe el nombre de la actividad');
         }
     }
 
@@ -196,21 +240,25 @@ class ProjectManager {
                     this.updateCharts();
                     this.closeEditModal();
                 } else {
-                    alert('El nombre de la actividad no puede estar vacío');
+                    fieldError(document.getElementById('editTaskName'), 'El nombre no puede quedar vacío');
                 }
             }
         }
     }
 
-    // Eliminar tarea
+    // Eliminar sin preguntar, con opción de deshacer
     deleteTask(taskId) {
-        if (confirm('¿Estás seguro de que quieres eliminar esta actividad?')) {
-            this.tasks = this.tasks.filter(t => t.id !== taskId);
-            this.saveTasks();
-            this.renderTasks();
-            this.updateStats();
-            this.updateCharts();
-        }
+        const index = this.tasks.findIndex(t => t.id === taskId);
+        if (index === -1) return;
+        const [removed] = this.tasks.splice(index, 1);
+        this.refresh();
+        showToast(`Se eliminó «${removed.name}»`, {
+            actionLabel: 'Deshacer',
+            onAction: () => {
+                this.tasks.splice(index, 0, removed);
+                this.refresh();
+            }
+        });
     }
 
     // Cerrar modal de edición
@@ -513,7 +561,7 @@ class ProjectManager {
     // Cargar tareas desde localStorage
     loadTasks() {
         const saved = localStorage.getItem('projectTasks');
-        return saved ? JSON.parse(saved) : [];
+        return saved ? JSON.parse(saved) : null;
     }
 
     // Calcular tiempo total estimado
@@ -576,8 +624,9 @@ class ProjectManager {
     updateThemeToggleIcon(isDark) {
         const themeToggle = document.getElementById('themeToggle');
         if (themeToggle) {
-            themeToggle.textContent = isDark ? 'Claro' : 'Oscuro';
-            themeToggle.title = isDark ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro';
+            themeToggle.innerHTML = isDark ? SUN_ICON : MOON_ICON;
+            themeToggle.title = isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+            themeToggle.setAttribute('aria-label', themeToggle.title);
         }
     }
 
@@ -663,6 +712,7 @@ async function generatePDF() {
     const H = doc.internal.pageSize.getHeight();
     const M = 18;
     const CW = W - M * 2;
+    const BOTTOM = H - 22; // a partir de aquí empieza el pie de página
 
     // Mismos colores que la app
     const C = {
@@ -670,10 +720,14 @@ async function generatePDF() {
         'not-started': '#a8a29e', 'in-progress': '#c08a2e', completed: '#3f7d58',
         high: '#b4473b', medium: '#c08a2e', low: '#7a8b99'
     };
-    const STATUS = [['not-started', 'No iniciado'], ['in-progress', 'En proceso'], ['completed', 'Finalizado']];
+    const STATUS = [['in-progress', 'En proceso'], ['not-started', 'No iniciado'], ['completed', 'Finalizado']];
     const PRIORITY = [['high', 'Alta'], ['medium', 'Media'], ['low', 'Baja']];
     const statusName = Object.fromEntries(STATUS);
-    const count = (key, value) => tasks.filter(t => t[key] === value).length;
+    const priorityRank = { high: 0, medium: 1, low: 2 };
+
+    const of = (key, value) => tasks.filter(t => t[key] === value);
+    const hoursOf = (list) => list.reduce((sum, t) => sum + t.hours, 0);
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
     const text = (str, x, y, { size = 10, color = C.ink, bold = false, align = 'left', caps = false } = {}) => {
         doc.setFont('helvetica', bold ? 'bold' : 'normal');
@@ -681,6 +735,7 @@ async function generatePDF() {
         doc.setTextColor(color);
         doc.text(caps ? String(str).toUpperCase() : String(str), x, y, { align, charSpace: caps && align === 'left' ? 0.4 : 0 });
     };
+    const label = (str, x, y, align = 'left') => text(str, x, y, { size: 7.5, color: C.soft, bold: true, caps: true, align });
     const hline = (y, color = C.line) => {
         doc.setDrawColor(color);
         doc.setLineWidth(0.2);
@@ -690,25 +745,38 @@ async function generatePDF() {
         doc.setFillColor(color);
         doc.circle(x, y, 1.1, 'F');
     };
-
+    // Pasa a otra página si lo que sigue no cabe
     let y = M + 4;
+    const ensureSpace = (needed, onNewPage) => {
+        if (y + needed > BOTTOM) {
+            doc.addPage();
+            y = M + 4;
+            if (onNewPage) onNewPage();
+        }
+    };
 
     // ── Encabezado ──
-    text('Reporte de proyecto', M, y, { size: 20, bold: true });
+    label('Reporte de proyecto', M, y);
     const date = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
     text(date, W - M, y, { size: 9, color: C.soft, align: 'right' });
-    y += 6;
-    text('Organizador de Proyectos', M, y, { size: 9, color: C.faint });
-    y += 6;
+    y += 9;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    const titleLines = doc.splitTextToSize(pm.projectName, CW);
+    titleLines.forEach((line, i) => text(line, M, y + i * 9, { size: 22, bold: true }));
+    y += (titleLines.length - 1) * 9 + 7;
     hline(y);
     y += 14;
 
     // ── Cifras ──
+    const done = of('status', 'completed');
+    const active = of('status', 'in-progress');
+    const pending = of('status', 'not-started');
     const figures = [
         ['Actividades', tasks.length],
-        ['No iniciadas', count('status', 'not-started')],
-        ['En proceso', count('status', 'in-progress')],
-        ['Finalizadas', count('status', 'completed')]
+        ['No iniciadas', pending.length],
+        ['En proceso', active.length],
+        ['Finalizadas', done.length]
     ];
     const colW = CW / 4;
     figures.forEach(([name, value], i) => {
@@ -723,11 +791,11 @@ async function generatePDF() {
     y += 18;
 
     // ── Avance por horas ──
-    const done = pm.getCompletedHours();
     const total = pm.getTotalEstimatedHours();
+    const doneHours = hoursOf(done);
     const pct = pm.getProgressPercentage();
     text('Avance por horas', M, y, { size: 9, color: C.soft });
-    text(`${done} de ${total} h · ${pct}%`, W - M, y, { size: 9, color: C.soft, align: 'right' });
+    text(`${doneHours} de ${total} h · ${pct}%`, W - M, y, { size: 9, color: C.soft, align: 'right' });
     y += 3;
     doc.setFillColor(C.track);
     doc.roundedRect(M, y, CW, 2.4, 1.2, 1.2, 'F');
@@ -735,52 +803,95 @@ async function generatePDF() {
         doc.setFillColor(C.completed);
         doc.roundedRect(M, y, Math.max((CW * pct) / 100, 2.4), 2.4, 1.2, 1.2, 'F');
     }
-    y += 12;
+    y += 11;
+
+    // ── Resumen escrito ──
+    const sentences = [];
+    if (tasks.length === 0) {
+        sentences.push('Todavía no hay actividades registradas.');
+    } else if (done.length === tasks.length) {
+        sentences.push(`Todas las actividades están finalizadas: ${total} h completadas.`);
+    } else {
+        sentences.push(`Van ${doneHours} de ${total} horas completadas (${pct}%). Quedan ${total - doneHours} h: ${hoursOf(active)} h en proceso y ${hoursOf(pending)} h sin iniciar.`);
+        const urgent = pending.filter(t => t.priority === 'high');
+        if (urgent.length) {
+            sentences.push(`${urgent.length === 1 ? 'Hay 1 actividad' : `Hay ${urgent.length} actividades`} de prioridad alta sin iniciar.`);
+        }
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    const summary = doc.splitTextToSize(sentences.join(' '), CW);
+    summary.forEach((line, i) => text(line, M, y + i * 5, { size: 10, color: C.ink }));
+    y += (summary.length - 1) * 5 + 8;
     hline(y);
     y += 12;
 
-    // ── Distribución por estado y por prioridad (barras dibujadas, nítidas en cualquier tema) ──
+    // ── Distribución por estado y por prioridad ──
     const half = (CW - 14) / 2;
     const n = Math.max(tasks.length, 1);
     const bars = (x, top, title, items) => {
-        text(title, x, top, { size: 7.5, color: C.soft, bold: true, caps: true });
+        label(title, x, top);
         let yy = top + 9;
-        items.forEach(({ name, value, color }) => {
+        items.forEach(({ name, list, color }) => {
             dot(x + 1.1, yy - 1.1, color);
             text(name, x + 4, yy, { size: 9.5 });
-            text(`${value}  ·  ${Math.round((value / n) * 100)}%`, x + half, yy, { size: 9, color: C.soft, align: 'right' });
+            text(`${list.length}  ·  ${hoursOf(list)} h`, x + half, yy, { size: 9, color: C.soft, align: 'right' });
             yy += 2.6;
             doc.setFillColor(C.track);
             doc.rect(x, yy, half, 1.6, 'F');
-            if (value) {
+            if (list.length) {
                 doc.setFillColor(color);
-                doc.rect(x, yy, (half * value) / n, 1.6, 'F');
+                doc.rect(x, yy, (half * list.length) / n, 1.6, 'F');
             }
             yy += 8;
         });
         return yy;
     };
-    const endA = bars(M, y, 'Por estado', STATUS.map(([k, name]) => ({ name, value: count('status', k), color: C[k] })));
-    const endB = bars(M + half + 14, y, 'Por prioridad', PRIORITY.map(([k, name]) => ({ name, value: count('priority', k), color: C[k] })));
+    const endA = bars(M, y, 'Por estado', STATUS.map(([k, name]) => ({ name, list: of('status', k), color: C[k] })));
+    const endB = bars(M + half + 14, y, 'Por prioridad', PRIORITY.map(([k, name]) => ({ name, list: of('priority', k), color: C[k] })));
     y = Math.max(endA, endB) + 2;
     hline(y);
     y += 12;
 
-    // ── Tabla de actividades ──
-    const col = { priority: M, name: M + 24, status: W - M - 48, hours: W - M };
-    const nameWidth = col.status - col.name - 6;
-    const lineH = 4.4;
+    // ── Próximos pasos: lo que está en proceso y luego lo pendiente más importante ──
+    const next = [...active, ...pending]
+        .sort((a, b) => (a.status === b.status ? 0 : a.status === 'in-progress' ? -1 : 1) || priorityRank[a.priority] - priorityRank[b.priority])
+        .slice(0, 5);
+    if (next.length) {
+        ensureSpace(14 + next.length * 7);
+        text('Próximos pasos', M, y, { size: 12, bold: true });
+        y += 8;
+        next.forEach((task, i) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            const lines = doc.splitTextToSize(task.name, CW - 70);
+            ensureSpace(lines.length * 4.4 + 3);
+            text(`${i + 1}.`, M, y, { size: 9.5, color: C.faint });
+            lines.forEach((line, j) => text(line, M + 7, y + j * 4.4, { size: 9.5 }));
+            dot(W - M - 56, y - 1.1, C[task.status]);
+            text(statusName[task.status], W - M - 53, y, { size: 9, color: C.soft });
+            text(`${pm.getPriorityText(task.priority)} · ${task.hours} h`, W - M, y, { size: 9, color: C.soft, align: 'right' });
+            y += (lines.length - 1) * 4.4 + 7;
+        });
+        y += 3;
+        hline(y);
+        y += 12;
+    }
 
+    // ── Actividades agrupadas por estado ──
+    const col = { priority: M, name: M + 24, hours: W - M };
+    const nameWidth = CW - 24 - 22;
+    const lineH = 4.4;
     const tableHeader = () => {
-        text('Prioridad', col.priority, y, { size: 7.5, color: C.soft, bold: true, caps: true });
-        text('Actividad', col.name, y, { size: 7.5, color: C.soft, bold: true, caps: true });
-        text('Estado', col.status, y, { size: 7.5, color: C.soft, bold: true, caps: true });
-        text('Horas', col.hours, y, { size: 7.5, color: C.soft, bold: true, caps: true, align: 'right' });
+        label('Prioridad', col.priority, y);
+        label('Actividad', col.name, y);
+        label('Horas', col.hours, y, 'right');
         y += 3;
         hline(y, C.lineStrong);
         y += 6;
     };
 
+    ensureSpace(30);
     text('Actividades', M, y, { size: 12, bold: true });
     y += 9;
     tableHeader();
@@ -790,43 +901,49 @@ async function generatePDF() {
         y += 8;
     }
 
-    tasks.forEach(task => {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        const lines = doc.splitTextToSize(task.name, nameWidth);
-        const rowH = (lines.length - 1) * lineH + 7;
+    STATUS.forEach(([status, name]) => {
+        const group = of('status', status).sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+        if (!group.length) return;
 
-        if (y + rowH > H - 22) {
-            doc.addPage();
-            y = M + 4;
-            tableHeader();
-        }
-
-        const isDone = task.status === 'completed';
-        dot(col.priority + 1.1, y - 1.1, C[task.priority]);
-        text(pm.getPriorityText(task.priority), col.priority + 4, y, { size: 9, color: C.soft });
-
-        lines.forEach((line, i) => {
-            const ly = y + i * lineH;
-            text(line, col.name, ly, { size: 9.5, color: isDone ? C.faint : C.ink });
-            if (isDone) {
-                // Tachado, igual que en la app
-                doc.setDrawColor(C.faint);
-                doc.setLineWidth(0.2);
-                doc.line(col.name, ly - 1.2, col.name + doc.getTextWidth(line), ly - 1.2);
-            }
-        });
-
-        dot(col.status + 1.1, y - 1.1, C[task.status]);
-        text(statusName[task.status], col.status + 4, y, { size: 9, color: C.soft });
-        text(`${task.hours} h`, col.hours, y, { size: 9.5, align: 'right' });
-
-        y += (lines.length - 1) * lineH + 3;
+        // Encabezado del grupo
+        ensureSpace(16, tableHeader);
+        dot(M + 1.1, y - 1.1, C[status]);
+        text(name, M + 4, y, { size: 9, bold: true });
+        text(`${plural(group.length, 'actividad', 'actividades')} · ${hoursOf(group)} h`, W - M, y, { size: 8.5, color: C.soft, align: 'right' });
+        y += 3;
         hline(y);
         y += 5.5;
+
+        group.forEach(task => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            const lines = doc.splitTextToSize(task.name, nameWidth);
+            ensureSpace((lines.length - 1) * lineH + 8, tableHeader);
+
+            const isDone = task.status === 'completed';
+            dot(col.priority + 1.1, y - 1.1, C[task.priority]);
+            text(pm.getPriorityText(task.priority), col.priority + 4, y, { size: 9, color: C.soft });
+            lines.forEach((line, i) => {
+                const ly = y + i * lineH;
+                text(line, col.name, ly, { size: 9.5, color: isDone ? C.faint : C.ink });
+                if (isDone) {
+                    // Tachado, igual que en la app
+                    doc.setDrawColor(C.faint);
+                    doc.setLineWidth(0.2);
+                    doc.line(col.name, ly - 1.2, col.name + doc.getTextWidth(line), ly - 1.2);
+                }
+            });
+            text(`${task.hours} h`, col.hours, y, { size: 9.5, color: isDone ? C.faint : C.ink, align: 'right' });
+
+            y += (lines.length - 1) * lineH + 3;
+            hline(y);
+            y += 5.5;
+        });
+        y += 3;
     });
 
     if (tasks.length) {
+        ensureSpace(8);
         text('Total', col.name, y, { size: 9.5, bold: true });
         text(`${total} h`, col.hours, y, { size: 9.5, bold: true, align: 'right' });
     }
@@ -836,43 +953,195 @@ async function generatePDF() {
     for (let i = 1; i <= pages; i++) {
         doc.setPage(i);
         hline(H - 14);
-        text('Organizador de Proyectos', M, H - 9, { size: 8, color: C.faint });
+        text(`${pm.projectName} · Organizador de Proyectos`, M, H - 9, { size: 8, color: C.faint });
         text(`Página ${i} de ${pages}`, W - M, H - 9, { size: 8, color: C.faint, align: 'right' });
     }
 
-    doc.save(`proyecto-${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`${slugify(pm.projectName)}-reporte-${today()}.pdf`);
 }
 
 function importData() {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json';
+    input.accept = '.json,application/json';
     input.onchange = (e) => {
         const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (data.tasks && Array.isArray(data.tasks)) {
-                        projectManager.tasks = data.tasks;
-                        projectManager.saveTasks();
-                        projectManager.renderTasks();
-                        projectManager.updateStats();
-                        projectManager.updateCharts();
-                        alert('Datos importados correctamente');
-                    } else {
-                        alert('Formato de archivo inválido');
-                    }
-                } catch (error) {
-                    alert('Error al importar el archivo');
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            let data;
+            try {
+                data = JSON.parse(e.target.result);
+            } catch (error) {
+                showToast('Ese archivo no es un respaldo válido');
+                return;
+            }
+            const tasks = normalizeTasks(Array.isArray(data) ? data : data.tasks);
+            if (!tasks) {
+                showToast('Ese archivo no es un respaldo válido');
+                return;
+            }
+
+            const pm = projectManager;
+            const before = { tasks: pm.tasks, name: pm.projectName };
+            pm.tasks = tasks;
+            if (typeof data.projectName === 'string') pm.setProjectName(data.projectName);
+            pm.refresh();
+            pm.showProjectName();
+            showToast(`Se importaron ${tasks.length} actividades`, {
+                actionLabel: 'Deshacer',
+                onAction: () => {
+                    pm.tasks = before.tasks;
+                    pm.setProjectName(before.name);
+                    pm.refresh();
+                    pm.showProjectName();
                 }
-            };
-            reader.readAsText(file);
-        }
+            });
+        };
+        reader.readAsText(file);
     };
     input.click();
 }
+
+// Descarga todas las actividades en un archivo .json que luego se puede importar
+function exportBackup() {
+    const pm = projectManager;
+    const data = {
+        app: 'organizador-proyectos',
+        version: 1,
+        projectName: pm.projectName,
+        exportedAt: new Date().toISOString(),
+        tasks: pm.tasks
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${slugify(pm.projectName)}-respaldo-${today()}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Respaldo descargado');
+}
+
+// Acepta solo actividades con nombre y corrige valores que falten o no sean válidos
+function normalizeTasks(list) {
+    if (!Array.isArray(list)) return null;
+    const priorities = ['high', 'medium', 'low'];
+    const statuses = ['not-started', 'in-progress', 'completed'];
+    return list
+        .filter(t => t && typeof t.name === 'string' && t.name.trim())
+        .map((t, i) => ({
+            id: Number.isFinite(t.id) ? t.id : Date.now() + i,
+            name: t.name.trim().slice(0, 120),
+            priority: priorities.includes(t.priority) ? t.priority : 'medium',
+            hours: Math.max(1, parseInt(t.hours) || 1),
+            status: statuses.includes(t.status) ? t.status : 'not-started'
+        }));
+}
+
+const DEFAULT_PROJECT_NAME = 'Mi proyecto';
+
+const SUN_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+
+// Menú "más opciones" (en el teléfono las acciones secundarias van aquí)
+document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('moreBtn');
+    const menu = document.getElementById('headerLinks');
+    const setOpen = (open) => {
+        menu.classList.toggle('open', open);
+        button.setAttribute('aria-expanded', String(open));
+    };
+    button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(!menu.classList.contains('open'));
+    });
+    menu.addEventListener('click', () => setOpen(false));
+    document.addEventListener('click', (e) => {
+        if (!menu.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setOpen(false);
+    });
+});
+
+// "Rediseño Web: Cliente X" -> "rediseno-web-cliente-x"
+function slugify(text) {
+    return text.normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'proyecto';
+}
+
+function today() {
+    return new Date().toISOString().split('T')[0];
+}
+
+// ── Avisos y confirmaciones con el estilo de la app (en lugar de alert/confirm del navegador) ──
+
+function showToast(message, { actionLabel, onAction } = {}) {
+    const toast = document.getElementById('toast');
+    toast.innerHTML = '';
+    const text = document.createElement('span');
+    text.textContent = message;
+    toast.appendChild(text);
+    if (actionLabel) {
+        const button = document.createElement('button');
+        button.textContent = actionLabel;
+        button.onclick = () => {
+            hideToast();
+            onAction();
+        };
+        toast.appendChild(button);
+    }
+    toast.classList.add('visible');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(hideToast, actionLabel ? 6000 : 3000);
+}
+
+function hideToast() {
+    document.getElementById('toast').classList.remove('visible');
+}
+
+function askConfirm(title, message, confirmLabel) {
+    return new Promise(resolve => {
+        const modal = document.getElementById('confirmModal');
+        const ok = document.getElementById('confirmOk');
+        const cancel = document.getElementById('confirmCancel');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        ok.textContent = confirmLabel;
+
+        const close = (answer) => {
+            modal.style.display = 'none';
+            ok.onclick = cancel.onclick = modal.onclick = null;
+            resolve(answer);
+        };
+        ok.onclick = () => close(true);
+        cancel.onclick = () => close(false);
+        modal.onclick = (e) => { if (e.target === modal) close(false); };
+        modal.style.display = 'block';
+        cancel.focus();
+    });
+}
+
+// Marca el campo en rojo, lo enfoca y explica qué falta
+function fieldError(input, message) {
+    input.classList.add('invalid');
+    input.focus();
+    showToast(message);
+    input.addEventListener('input', () => input.classList.remove('invalid'), { once: true });
+}
+
+// Escape cierra la ventana que esté abierta
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('confirmModal').style.display === 'block') {
+        document.getElementById('confirmCancel').click();
+    } else if (document.getElementById('editModal').style.display === 'block') {
+        closeEditModal();
+    } else if (document.getElementById('addModal').style.display === 'block') {
+        closeAddModal();
+    }
+});
 
 // Evita que un nombre con etiquetas HTML (por ejemplo, de un archivo importado) se ejecute en la página
 function escapeHTML(text) {

@@ -27,15 +27,22 @@
 <body>
     <div class="container">
         <header>
-            <h1>Organizador de Proyectos</h1>
+            <div class="header-title">
+                <span class="app-name">Organizador de Proyectos</span>
+                <h1 id="projectName" contenteditable="true" spellcheck="false" title="Haz clic para cambiar el nombre">Mi proyecto</h1>
+            </div>
             <div class="header-actions">
-                <nav class="header-links">
+                <nav class="header-links" id="headerLinks">
                     <button onclick="exportData()" class="link-btn">Exportar PDF</button>
+                    <button onclick="exportBackup()" class="link-btn" title="Descarga tus actividades en un archivo para guardarlas o abrirlas en otro equipo">Respaldo</button>
                     <button onclick="importData()" class="link-btn">Importar</button>
                     <button onclick="resetToDefault()" class="link-btn">Reiniciar</button>
-                    <button id="themeToggle" class="link-btn" aria-label="Cambiar tema">Oscuro</button>
                 </nav>
-                <button onclick="openAddModal()" class="primary-btn">+ Nueva actividad</button>
+                <button id="themeToggle" class="icon-btn" aria-label="Cambiar tema"></button>
+                <button id="moreBtn" class="icon-btn more-btn" aria-label="Más opciones" aria-expanded="false" aria-controls="headerLinks">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                </button>
+                <button onclick="openAddModal()" class="primary-btn">+ Nueva<span class="long-label"> actividad</span></button>
             </div>
         </header>
 
@@ -169,6 +176,23 @@
             </div>
         </div>
     </div>
+
+    <!-- Confirmación con el estilo de la app -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content modal-small" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+            <div class="modal-body">
+                <h3 id="confirmTitle">¿Seguro?</h3>
+                <p id="confirmMessage"></p>
+            </div>
+            <div class="modal-footer">
+                <button id="confirmCancel" class="cancel-btn">Cancelar</button>
+                <button id="confirmOk" class="primary-btn danger-btn">Aceptar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aviso breve abajo de la pantalla -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="main.js"></script>
 </body>

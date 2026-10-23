@@ -9,7 +9,10 @@ Lista de actividades de un proyecto con prioridad, horas estimadas y estado, má
 - Agrega, edita y elimina actividades; cada una pasa por *No iniciado*, *En proceso* y *Finalizado*.
 - Muestra el avance según las horas completadas y dos gráficos: por estado y por prioridad.
 - Filtra por estado y prioridad.
-- Exporta un reporte en PDF e importa actividades desde un archivo JSON.
+- Nombre del proyecto editable (clic en el título).
+- Reporte en PDF con resumen, avance, próximos pasos y actividades agrupadas por estado.
+- Respaldo en JSON para guardar el proyecto o abrirlo en otro equipo.
+- Al eliminar una actividad se puede deshacer.
 - Guarda todo en el navegador (`localStorage`), con tema claro y oscuro.
 
 ## Uso
