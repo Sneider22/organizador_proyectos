@@ -228,6 +228,11 @@ class ProjectManager {
             const taskCard = this.createTaskCard(task);
             tasksGrid.appendChild(taskCard);
         });
+        if (this.tasks.length === 0) {
+            tasksGrid.innerHTML = '<p class="tasks-empty">Todavía no hay actividades.</p>';
+        }
+        // Mantiene los filtros elegidos al volver a dibujar la lista
+        this.filterTasks();
     }
 
     // Crear tarjeta de tarea
@@ -235,41 +240,20 @@ class ProjectManager {
         const card = document.createElement('div');
         card.className = `task-card ${task.priority}-priority ${task.status}`;
         card.innerHTML = `
-            <div class="task-header">
-                <div>
-                    <div class="task-title">${task.name}</div>
-                    <div class="task-priority priority-${task.priority}">${this.getPriorityText(task.priority)}</div>
-                </div>
-            </div>
-            <div class="task-status">
-                <div class="status-buttons">
-                    <button class="status-btn not-started ${task.status === 'not-started' ? 'active' : ''}" 
-                            onclick="projectManager.changeTaskStatus(${task.id}, 'not-started')">
-                        No Iniciado
-                    </button>
-                    <button class="status-btn in-progress ${task.status === 'in-progress' ? 'active' : ''}" 
-                            onclick="projectManager.changeTaskStatus(${task.id}, 'in-progress')">
-                        En Proceso
-                    </button>
-                    <button class="status-btn completed ${task.status === 'completed' ? 'active' : ''}" 
-                            onclick="projectManager.changeTaskStatus(${task.id}, 'completed')">
-                        Finalizado
-                    </button>
-                </div>
-            </div>
-            <div class="task-hours">
-                <i class="fas fa-clock"></i>
-                ${task.hours} horas estimadas
+            <div class="task-priority"><i class="dot ${task.priority}"></i>${this.getPriorityText(task.priority)}</div>
+            <div class="task-title">${escapeHTML(task.name)}</div>
+            <div class="task-hours">${task.hours} h</div>
+            <div class="status-buttons">
+                <button class="status-btn not-started ${task.status === 'not-started' ? 'active' : ''}"
+                        onclick="projectManager.changeTaskStatus(${task.id}, 'not-started')">No iniciado</button>
+                <button class="status-btn in-progress ${task.status === 'in-progress' ? 'active' : ''}"
+                        onclick="projectManager.changeTaskStatus(${task.id}, 'in-progress')">En proceso</button>
+                <button class="status-btn completed ${task.status === 'completed' ? 'active' : ''}"
+                        onclick="projectManager.changeTaskStatus(${task.id}, 'completed')">Finalizado</button>
             </div>
             <div class="task-actions">
-                <button class="action-btn edit-btn" onclick="projectManager.editTask(${task.id})">
-                    <i class="fas fa-edit"></i>
-                    Editar
-                </button>
-                <button class="action-btn delete-btn" onclick="projectManager.deleteTask(${task.id})">
-                    <i class="fas fa-trash"></i>
-                    Eliminar
-                </button>
+                <button class="action-btn edit-btn" onclick="projectManager.editTask(${task.id})">Editar</button>
+                <button class="action-btn delete-btn" onclick="projectManager.deleteTask(${task.id})">Eliminar</button>
             </div>
         `;
         return card;
@@ -316,7 +300,7 @@ class ProjectManager {
                 show = false;
             }
 
-            card.style.display = show ? 'block' : 'none';
+            card.style.display = show ? '' : 'none';
         });
     }
 
@@ -331,6 +315,12 @@ class ProjectManager {
         document.getElementById('not-started').textContent = notStarted;
         document.getElementById('in-progress').textContent = inProgress;
         document.getElementById('completed').textContent = completed;
+
+        const doneHours = this.getCompletedHours();
+        const totalHours = this.getTotalEstimatedHours();
+        const percent = this.getProgressPercentage();
+        document.getElementById('progress-detail').textContent = `${doneHours} de ${totalHours} h · ${percent}%`;
+        document.getElementById('progress-fill').style.width = `${percent}%`;
     }
 
     // Inicializar gráficos
@@ -348,31 +338,27 @@ class ProjectManager {
         this.charts.progress = new Chart(ctx, {
             type: 'doughnut',
             data: {
-                labels: ['No Iniciadas', 'En Proceso', 'Finalizadas'],
+                labels: ['No iniciadas', 'En proceso', 'Finalizadas'],
                 datasets: [{
                     data: [0, 0, 0],
-                    backgroundColor: [
-                        '#94a3b8', // Gris slate elegante
-                        '#f59e0b', // Naranja/Ámbar
-                        '#10b981'  // Verde esmeralda
-                    ],
+                    backgroundColor: ['#a8a29e', '#c08a2e', '#3f7d58'],
                     borderWidth: 3,
-                    borderColor: '#ffffff',
+                    borderColor: '#f6f5f1',
                     hoverOffset: 4
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '75%', // Hace el gráfico más fino y elegante
+                cutout: '72%',
                 plugins: {
                     title: {
-                        display: true,
+                        display: false, // el título va en la página
                         text: 'Progreso del Proyecto',
                         font: {
                             size: 18,
                             weight: 'bold',
-                            family: "'Segoe UI', sans-serif"
+                            family: "'IBM Plex Sans', sans-serif"
                         },
                         padding: {
                             top: 10,
@@ -387,7 +373,7 @@ class ProjectManager {
                             padding: 20,
                             font: {
                                 size: 12,
-                                family: "'Segoe UI', sans-serif"
+                                family: "'IBM Plex Sans', sans-serif"
                             }
                         }
                     },
@@ -425,18 +411,10 @@ class ProjectManager {
                 datasets: [{
                     label: 'Tareas por Prioridad',
                     data: [0, 0, 0],
-                    backgroundColor: [
-                        'rgba(239, 68, 68, 0.85)',  // Rojo elegante
-                        'rgba(245, 158, 11, 0.85)',  // Ámbar elegante
-                        'rgba(59, 130, 246, 0.85)'   // Azul Google/SaaS
-                    ],
-                    borderColor: [
-                        '#ef4444',
-                        '#f59e0b',
-                        '#3b82f6'
-                    ],
-                    borderWidth: 2,
-                    borderRadius: 6, // Bordes redondeados en las barras
+                    backgroundColor: ['#b4473b', '#c08a2e', '#7a8b99'],
+                    borderWidth: 0,
+                    maxBarThickness: 56,
+                    borderRadius: 4,
                     borderSkipped: false
                 }]
             },
@@ -445,12 +423,12 @@ class ProjectManager {
                 maintainAspectRatio: false,
                 plugins: {
                     title: {
-                        display: true,
+                        display: false, // el título va en la página
                         text: 'Distribución por Prioridad',
                         font: {
                             size: 18,
                             weight: 'bold',
-                            family: "'Segoe UI', sans-serif"
+                            family: "'IBM Plex Sans', sans-serif"
                         },
                         padding: {
                             top: 10,
@@ -476,7 +454,7 @@ class ProjectManager {
                         ticks: {
                             font: {
                                 size: 12,
-                                family: "'Segoe UI', sans-serif"
+                                family: "'IBM Plex Sans', sans-serif"
                             },
                             color: '#666'
                         }
@@ -491,7 +469,7 @@ class ProjectManager {
                             stepSize: 1,
                             font: {
                                 size: 12,
-                                family: "'Segoe UI', sans-serif"
+                                family: "'IBM Plex Sans', sans-serif"
                             },
                             color: '#666'
                         }
@@ -576,7 +554,9 @@ class ProjectManager {
             document.body.classList.remove('dark-theme');
         }
         
+        document.documentElement.classList.remove('dark-theme-pending');
         this.updateThemeToggleIcon(isDark);
+        this.updateChartsTheme(isDark); // los gráficos se crean antes de saber el tema
         
         const themeToggle = document.getElementById('themeToggle');
         if (themeToggle) {
@@ -596,25 +576,26 @@ class ProjectManager {
     updateThemeToggleIcon(isDark) {
         const themeToggle = document.getElementById('themeToggle');
         if (themeToggle) {
-            themeToggle.innerHTML = isDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+            themeToggle.textContent = isDark ? 'Claro' : 'Oscuro';
             themeToggle.title = isDark ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro';
         }
     }
 
     updateChartsTheme(isDark) {
-        const textColor = isDark ? '#cbd5e1' : '#1e293b';
-        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#f0f0f0';
+        const textColor = isDark ? '#b3aea4' : '#5f5b54';
+        const gridColor = isDark ? '#2e2c28' : '#e4e1da';
 
         if (this.charts.progress) {
             this.charts.progress.options.plugins.title.color = textColor;
             this.charts.progress.options.plugins.legend.labels.color = textColor;
+            this.charts.progress.data.datasets[0].borderColor = isDark ? '#161513' : '#f6f5f1';
             this.charts.progress.update();
         }
 
         if (this.charts.priority) {
             this.charts.priority.options.plugins.title.color = textColor;
-            this.charts.priority.options.scales.x.ticks.color = isDark ? '#94a3b8' : '#666';
-            this.charts.priority.options.scales.y.ticks.color = isDark ? '#94a3b8' : '#666';
+            this.charts.priority.options.scales.x.ticks.color = textColor;
+            this.charts.priority.options.scales.y.ticks.color = textColor;
             this.charts.priority.options.scales.y.grid.color = gridColor;
             this.charts.priority.update();
         }
@@ -674,256 +655,192 @@ function exportData() {
 
 async function generatePDF() {
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pm = projectManager;
+    const tasks = pm.tasks;
 
-    // Configuración del documento
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 20;
-    const contentWidth = pageWidth - (margin * 2);
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const M = 18;
+    const CW = W - M * 2;
 
-    let yPosition = margin;
+    // Mismos colores que la app
+    const C = {
+        ink: '#1c1b19', soft: '#5f5b54', faint: '#8f8a81', line: '#e4e1da', lineStrong: '#cfcbc2', track: '#efede8',
+        'not-started': '#a8a29e', 'in-progress': '#c08a2e', completed: '#3f7d58',
+        high: '#b4473b', medium: '#c08a2e', low: '#7a8b99'
+    };
+    const STATUS = [['not-started', 'No iniciado'], ['in-progress', 'En proceso'], ['completed', 'Finalizado']];
+    const PRIORITY = [['high', 'Alta'], ['medium', 'Media'], ['low', 'Baja']];
+    const statusName = Object.fromEntries(STATUS);
+    const count = (key, value) => tasks.filter(t => t[key] === value).length;
 
-    // Título principal
-    doc.setFontSize(24);
-    doc.setFont(undefined, 'bold');
-    doc.text('Reporte de Proyecto', pageWidth / 2, yPosition, { align: 'center' });
-    yPosition += 15;
+    const text = (str, x, y, { size = 10, color = C.ink, bold = false, align = 'left', caps = false } = {}) => {
+        doc.setFont('helvetica', bold ? 'bold' : 'normal');
+        doc.setFontSize(size);
+        doc.setTextColor(color);
+        doc.text(caps ? String(str).toUpperCase() : String(str), x, y, { align, charSpace: caps && align === 'left' ? 0.4 : 0 });
+    };
+    const hline = (y, color = C.line) => {
+        doc.setDrawColor(color);
+        doc.setLineWidth(0.2);
+        doc.line(M, y, W - M, y);
+    };
+    const dot = (x, y, color) => {
+        doc.setFillColor(color);
+        doc.circle(x, y, 1.1, 'F');
+    };
 
-    // Fecha de generación
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'normal');
-    const currentDate = new Date().toLocaleDateString('es-ES', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-    });
-    doc.text(`Generado el: ${currentDate}`, pageWidth / 2, yPosition, { align: 'center' });
-    yPosition += 20;
+    let y = M + 4;
 
-    // Estadísticas generales
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Estadísticas Generales', margin, yPosition);
-    yPosition += 10;
+    // ── Encabezado ──
+    text('Reporte de proyecto', M, y, { size: 20, bold: true });
+    const date = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    text(date, W - M, y, { size: 9, color: C.soft, align: 'right' });
+    y += 6;
+    text('Organizador de Proyectos', M, y, { size: 9, color: C.faint });
+    y += 6;
+    hline(y);
+    y += 14;
 
-    // Crear tabla de estadísticas
-    const stats = [
-        ['Total de Actividades', projectManager.tasks.length],
-        ['Horas Totales Estimadas', `${projectManager.getTotalEstimatedHours()} horas`],
-        ['Horas Completadas', `${projectManager.getCompletedHours()} horas`],
-        ['Horas en Proceso', `${projectManager.getInProgressHours()} horas`],
-        ['Progreso del Proyecto', `${projectManager.getProgressPercentage()}%`]
+    // ── Cifras ──
+    const figures = [
+        ['Actividades', tasks.length],
+        ['No iniciadas', count('status', 'not-started')],
+        ['En proceso', count('status', 'in-progress')],
+        ['Finalizadas', count('status', 'completed')]
     ];
-
-    // Dibujar tabla de estadísticas
-    const tableStartY = yPosition;
-    const rowHeight = 8;
-    const colWidths = [contentWidth * 0.6, contentWidth * 0.4];
-
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'bold');
-
-    // Encabezados de tabla
-    doc.rect(margin, tableStartY, colWidths[0], rowHeight);
-    doc.text('Concepto', margin + 2, tableStartY + 5);
-    doc.rect(margin + colWidths[0], tableStartY, colWidths[1], rowHeight);
-    doc.text('Valor', margin + colWidths[0] + 2, tableStartY + 5);
-
-    yPosition = tableStartY + rowHeight;
-
-    // Filas de datos
-    doc.setFont(undefined, 'normal');
-    stats.forEach(([concept, value]) => {
-        doc.rect(margin, yPosition, colWidths[0], rowHeight);
-        doc.text(concept, margin + 2, yPosition + 5);
-        doc.rect(margin + colWidths[0], yPosition, colWidths[1], rowHeight);
-        doc.text(value.toString(), margin + colWidths[0] + 2, yPosition + 5);
-        yPosition += rowHeight;
+    const colW = CW / 4;
+    figures.forEach(([name, value], i) => {
+        const x = M + i * colW + (i ? 6 : 0);
+        if (i) {
+            doc.setDrawColor(C.line);
+            doc.line(M + i * colW, y - 8, M + i * colW, y + 6);
+        }
+        text(value, x, y, { size: 22 });
+        text(name, x, y + 6, { size: 8.5, color: C.soft });
     });
+    y += 18;
 
-    yPosition += 15;
+    // ── Avance por horas ──
+    const done = pm.getCompletedHours();
+    const total = pm.getTotalEstimatedHours();
+    const pct = pm.getProgressPercentage();
+    text('Avance por horas', M, y, { size: 9, color: C.soft });
+    text(`${done} de ${total} h · ${pct}%`, W - M, y, { size: 9, color: C.soft, align: 'right' });
+    y += 3;
+    doc.setFillColor(C.track);
+    doc.roundedRect(M, y, CW, 2.4, 1.2, 1.2, 'F');
+    if (pct > 0) {
+        doc.setFillColor(C.completed);
+        doc.roundedRect(M, y, Math.max((CW * pct) / 100, 2.4), 2.4, 1.2, 1.2, 'F');
+    }
+    y += 12;
+    hline(y);
+    y += 12;
 
-    // Distribución por estado
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Distribución por Estado', margin, yPosition);
-    yPosition += 10;
+    // ── Distribución por estado y por prioridad (barras dibujadas, nítidas en cualquier tema) ──
+    const half = (CW - 14) / 2;
+    const n = Math.max(tasks.length, 1);
+    const bars = (x, top, title, items) => {
+        text(title, x, top, { size: 7.5, color: C.soft, bold: true, caps: true });
+        let yy = top + 9;
+        items.forEach(({ name, value, color }) => {
+            dot(x + 1.1, yy - 1.1, color);
+            text(name, x + 4, yy, { size: 9.5 });
+            text(`${value}  ·  ${Math.round((value / n) * 100)}%`, x + half, yy, { size: 9, color: C.soft, align: 'right' });
+            yy += 2.6;
+            doc.setFillColor(C.track);
+            doc.rect(x, yy, half, 1.6, 'F');
+            if (value) {
+                doc.setFillColor(color);
+                doc.rect(x, yy, (half * value) / n, 1.6, 'F');
+            }
+            yy += 8;
+        });
+        return yy;
+    };
+    const endA = bars(M, y, 'Por estado', STATUS.map(([k, name]) => ({ name, value: count('status', k), color: C[k] })));
+    const endB = bars(M + half + 14, y, 'Por prioridad', PRIORITY.map(([k, name]) => ({ name, value: count('priority', k), color: C[k] })));
+    y = Math.max(endA, endB) + 2;
+    hline(y);
+    y += 12;
 
-    const statusStats = [
-        ['No Iniciadas', projectManager.tasks.filter(t => t.status === 'not-started').length],
-        ['En Proceso', projectManager.tasks.filter(t => t.status === 'in-progress').length],
-        ['Finalizadas', projectManager.tasks.filter(t => t.status === 'completed').length]
-    ];
+    // ── Tabla de actividades ──
+    const col = { priority: M, name: M + 24, status: W - M - 48, hours: W - M };
+    const nameWidth = col.status - col.name - 6;
+    const lineH = 4.4;
 
-    statusStats.forEach(([status, count]) => {
-        doc.setFontSize(10);
-        doc.setFont(undefined, 'normal');
-        doc.text(`• ${status}: ${count} actividades`, margin + 10, yPosition);
-        yPosition += 6;
-    });
+    const tableHeader = () => {
+        text('Prioridad', col.priority, y, { size: 7.5, color: C.soft, bold: true, caps: true });
+        text('Actividad', col.name, y, { size: 7.5, color: C.soft, bold: true, caps: true });
+        text('Estado', col.status, y, { size: 7.5, color: C.soft, bold: true, caps: true });
+        text('Horas', col.hours, y, { size: 7.5, color: C.soft, bold: true, caps: true, align: 'right' });
+        y += 3;
+        hline(y, C.lineStrong);
+        y += 6;
+    };
 
-    yPosition += 10;
+    text('Actividades', M, y, { size: 12, bold: true });
+    y += 9;
+    tableHeader();
 
-    // Distribución por prioridad
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Distribución por Prioridad', margin, yPosition);
-    yPosition += 10;
+    if (tasks.length === 0) {
+        text('Todavía no hay actividades.', M, y, { size: 9.5, color: C.faint });
+        y += 8;
+    }
 
-    const priorityStats = [
-        ['Alta Prioridad', projectManager.tasks.filter(t => t.priority === 'high').length],
-        ['Media Prioridad', projectManager.tasks.filter(t => t.priority === 'medium').length],
-        ['Baja Prioridad', projectManager.tasks.filter(t => t.priority === 'low').length]
-    ];
+    tasks.forEach(task => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        const lines = doc.splitTextToSize(task.name, nameWidth);
+        const rowH = (lines.length - 1) * lineH + 7;
 
-    priorityStats.forEach(([priority, count]) => {
-        doc.setFontSize(10);
-        doc.setFont(undefined, 'normal');
-        doc.text(`• ${priority}: ${count} actividades`, margin + 10, yPosition);
-        yPosition += 6;
-    });
-
-    yPosition += 15;
-
-    // Lista detallada de actividades
-    doc.setFontSize(16);
-    doc.setFont(undefined, 'bold');
-    doc.text('Lista Detallada de Actividades', margin, yPosition);
-    yPosition += 10;
-
-    // Encabezados de tabla de actividades
-    const activityColWidths = [contentWidth * 0.4, contentWidth * 0.2, contentWidth * 0.2, contentWidth * 0.2];
-    const activityHeaders = ['Actividad', 'Prioridad', 'Estado', 'Horas'];
-
-    doc.setFontSize(9);
-    doc.setFont(undefined, 'bold');
-
-    let tableY = yPosition;
-    activityHeaders.forEach((header, index) => {
-        doc.rect(margin + activityColWidths.slice(0, index).reduce((a, b) => a + b, 0), tableY, activityColWidths[index], rowHeight);
-        doc.text(header, margin + activityColWidths.slice(0, index).reduce((a, b) => a + b, 0) + 2, tableY + 5);
-    });
-
-    yPosition = tableY + rowHeight;
-
-    // Filas de actividades
-    doc.setFont(undefined, 'normal');
-    projectManager.tasks.forEach(task => {
-        // Verificar si necesitamos una nueva página
-        if (yPosition > pageHeight - 30) {
+        if (y + rowH > H - 22) {
             doc.addPage();
-            yPosition = margin;
+            y = M + 4;
+            tableHeader();
         }
 
-        const rowData = [
-            task.name.length > 30 ? task.name.substring(0, 27) + '...' : task.name,
-            projectManager.getPriorityText(task.priority),
-            task.status === 'not-started' ? 'No Iniciado' :
-                task.status === 'in-progress' ? 'En Proceso' : 'Finalizado',
-            task.hours.toString()
-        ];
+        const isDone = task.status === 'completed';
+        dot(col.priority + 1.1, y - 1.1, C[task.priority]);
+        text(pm.getPriorityText(task.priority), col.priority + 4, y, { size: 9, color: C.soft });
 
-        rowData.forEach((data, index) => {
-            doc.rect(margin + activityColWidths.slice(0, index).reduce((a, b) => a + b, 0), yPosition, activityColWidths[index], rowHeight);
-            doc.text(data, margin + activityColWidths.slice(0, index).reduce((a, b) => a + b, 0) + 2, yPosition + 5);
+        lines.forEach((line, i) => {
+            const ly = y + i * lineH;
+            text(line, col.name, ly, { size: 9.5, color: isDone ? C.faint : C.ink });
+            if (isDone) {
+                // Tachado, igual que en la app
+                doc.setDrawColor(C.faint);
+                doc.setLineWidth(0.2);
+                doc.line(col.name, ly - 1.2, col.name + doc.getTextWidth(line), ly - 1.2);
+            }
         });
 
-        yPosition += rowHeight;
+        dot(col.status + 1.1, y - 1.1, C[task.status]);
+        text(statusName[task.status], col.status + 4, y, { size: 9, color: C.soft });
+        text(`${task.hours} h`, col.hours, y, { size: 9.5, align: 'right' });
+
+        y += (lines.length - 1) * lineH + 3;
+        hline(y);
+        y += 5.5;
     });
 
-    // Agregar gráficos si hay espacio
-    try {
-        // Nueva página para gráficos si no hay suficiente espacio
-        if (yPosition > pageHeight - 120) {
-            doc.addPage();
-            yPosition = margin;
-        } else {
-            yPosition += 20;
-        }
-
-        doc.setFontSize(16);
-        doc.setFont(undefined, 'bold');
-        doc.text('Análisis Visual', margin, yPosition);
-        yPosition += 15;
-
-        // Configuración común para captura
-        const captureOptions = {
-            backgroundColor: '#ffffff',
-            scale: 2.5 // Balance ideal entre calidad e impresión
-        };
-
-        // Capturar gráfico de progreso (Más grande y centrado)
-        const progressCanvas = document.getElementById('progressChart');
-        if (progressCanvas) {
-            const canvas = await html2canvas(progressCanvas, captureOptions);
-            const imgData = canvas.toDataURL('image/png'); // PNG para máxima nitidez de gráficos y textos
-            // Usar el 70% del ancho disponible para que sea bien grande
-            const imgWidth = contentWidth * 0.7;
-            const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-            // Centrar imagen
-            const xPos = margin + (contentWidth - imgWidth) / 2;
-
-            // Verificar espacio
-            if (yPosition + imgHeight > pageHeight - margin) {
-                doc.addPage();
-                yPosition = margin;
-            }
-
-            doc.setFontSize(14);
-            doc.setFont(undefined, 'bold');
-            doc.text('Progreso del Proyecto', pageWidth / 2, yPosition, { align: 'center' });
-            yPosition += 10;
-
-            doc.addImage(imgData, 'PNG', xPos, yPosition, imgWidth, imgHeight);
-            yPosition += imgHeight + 20;
-        }
-
-        // Capturar gráfico de prioridades (Más grande y centrado)
-        const priorityCanvas = document.getElementById('priorityChart');
-        if (priorityCanvas) {
-            const canvas2 = await html2canvas(priorityCanvas, captureOptions);
-            const imgData2 = canvas2.toDataURL('image/png'); // PNG para máxima nitidez de gráficos y textos
-            // Usar el 80% del ancho para el gráfico de barras
-            const imgWidth2 = contentWidth * 0.8;
-            const imgHeight2 = (canvas2.height * imgWidth2) / canvas2.width;
-
-            const xPos2 = margin + (contentWidth - imgWidth2) / 2;
-
-            // Verificar espacio
-            if (yPosition + imgHeight2 > pageHeight - margin) {
-                doc.addPage();
-                yPosition = margin;
-            }
-
-            doc.setFontSize(14);
-            doc.setFont(undefined, 'bold');
-            doc.text('Distribución por Prioridad', pageWidth / 2, yPosition, { align: 'center' });
-            yPosition += 10;
-
-            doc.addImage(imgData2, 'PNG', xPos2, yPosition, imgWidth2, imgHeight2);
-        }
-
-    } catch (error) {
-        console.log('No se pudieron agregar los gráficos al PDF:', error);
+    if (tasks.length) {
+        text('Total', col.name, y, { size: 9.5, bold: true });
+        text(`${total} h`, col.hours, y, { size: 9.5, bold: true, align: 'right' });
     }
 
-    // Pie de página
-    const totalPages = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= totalPages; i++) {
+    // ── Pie de página ──
+    const pages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
         doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setFont(undefined, 'normal');
-        doc.text(`Página ${i} de ${totalPages}`, pageWidth - 30, pageHeight - 10);
-        doc.text('Generado por Organizador de Proyectos', margin, pageHeight - 10);
+        hline(H - 14);
+        text('Organizador de Proyectos', M, H - 9, { size: 8, color: C.faint });
+        text(`Página ${i} de ${pages}`, W - M, H - 9, { size: 8, color: C.faint, align: 'right' });
     }
 
-    // Guardar el PDF
-    const fileName = `proyecto-${new Date().toISOString().split('T')[0]}.pdf`;
-    doc.save(fileName);
+    doc.save(`proyecto-${new Date().toISOString().split('T')[0]}.pdf`);
 }
 
 function importData() {
@@ -957,22 +874,9 @@ function importData() {
     input.click();
 }
 
-// Agregar botones de exportar/importar al header
-document.addEventListener('DOMContentLoaded', () => {
-    const header = document.querySelector('header');
-    const buttonContainer = document.createElement('div');
-    buttonContainer.className = 'header-actions-extra';
-    buttonContainer.innerHTML = `
-        <button onclick="exportData()" class="btn-action btn-pdf">
-            <i class="fas fa-file-pdf"></i> Exportar PDF
-        </button>
-
-        <button onclick="importData()" class="btn-action btn-import">
-            <i class="fas fa-upload"></i> Importar Datos
-        </button>
-        <button onclick="resetToDefault()" class="btn-action btn-reset">
-            <i class="fas fa-rotate-left"></i> Reiniciar
-        </button>
-    `;
-    header.appendChild(buttonContainer);
-});
+// Evita que un nombre con etiquetas HTML (por ejemplo, de un archivo importado) se ejecute en la página
+function escapeHTML(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
