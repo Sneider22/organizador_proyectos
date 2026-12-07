@@ -1,22 +1,32 @@
+<div align="center">
+
 # Organizador de Proyectos
 
-Lista de actividades de un proyecto con prioridad, horas estimadas y estado, más un resumen del avance.
+Lista de actividades de un proyecto con prioridad, horas estimadas y estado, junto con un resumen del avance.
 
-**[organizador-proyectos.vercel.app](https://organizador-proyectos.vercel.app)**
+[![Ver sitio](https://img.shields.io/badge/Ver_sitio-organizador--proyectos-3D5CE0?style=for-the-badge&logo=vercel&logoColor=white)](https://organizador-proyectos.vercel.app)
 
-## Qué hace
+![HTML5](https://img.shields.io/badge/HTML5-0D233A?style=for-the-badge&logo=html5&logoColor=E34F26)
+![CSS3](https://img.shields.io/badge/CSS3-0D233A?style=for-the-badge&logo=css3&logoColor=1572B6)
+![JavaScript](https://img.shields.io/badge/JavaScript-0D233A?style=for-the-badge&logo=javascript&logoColor=F7DF1E)
+![Chart.js](https://img.shields.io/badge/Chart.js-0D233A?style=for-the-badge&logo=chartdotjs&logoColor=FF6384)
 
-- Agrega, edita y elimina actividades; cada una pasa por *No iniciado*, *En proceso* y *Finalizado*.
-- Muestra el avance según las horas completadas y dos gráficos: por estado y por prioridad.
-- Filtra por estado y prioridad.
-- Nombre del proyecto editable (clic en el título).
-- Reporte en PDF con resumen, avance, próximos pasos y actividades agrupadas por estado.
+</div>
+
+## Funcionalidades
+
+- Registro, edición y eliminación de actividades, cada una con su estado: No iniciado, En proceso o Finalizado. Las eliminaciones se pueden deshacer.
+- Avance calculado según las horas completadas, con gráficos por estado y por prioridad, y filtros por ambos criterios.
+- Reporte en PDF con el resumen, el avance, los próximos pasos y las actividades agrupadas por estado.
 - Respaldo en JSON para guardar el proyecto o abrirlo en otro equipo.
-- Al eliminar una actividad se puede deshacer.
-- Guarda todo en el navegador (`localStorage`), con tema claro y oscuro.
+- Información guardada en el navegador mediante `localStorage`, con tema claro y oscuro.
 
 ## Uso
 
-Abre `index.html` en el navegador. No necesita instalación ni servidor.
+Basta con abrir `index.html` en el navegador; no requiere instalación ni servidor. Los gráficos se generan con [Chart.js](https://www.chartjs.org/) y el reporte con [jsPDF](https://github.com/parallax/jsPDF).
 
-Usa [Chart.js](https://www.chartjs.org/) para los gráficos y [jsPDF](https://github.com/parallax/jsPDF) para el PDF.
+## Autor
+
+Desarrollado por **Sneider Araque**.
+
+[![GitHub](https://img.shields.io/badge/GitHub-Sneider22-0D233A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sneider22)
