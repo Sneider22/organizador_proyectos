@@ -4,12 +4,12 @@
 
 Lista de actividades de un proyecto con prioridad, horas estimadas y estado, junto con un resumen del avance.
 
-[![Ver sitio](https://img.shields.io/badge/Ver_sitio-organizador--proyectos-3D5CE0?style=for-the-badge&logo=vercel&logoColor=white)](https://organizador-proyectos.vercel.app)
+[![Ver sitio](docs/badges/ver-sitio-organizador-proyectos.svg)](https://organizador-proyectos.vercel.app)
 
-![HTML5](https://img.shields.io/badge/HTML5-0D233A?style=for-the-badge&logo=html5&logoColor=E34F26)
-![CSS3](https://img.shields.io/badge/CSS3-0D233A?style=for-the-badge&logo=css3&logoColor=1572B6)
-![JavaScript](https://img.shields.io/badge/JavaScript-0D233A?style=for-the-badge&logo=javascript&logoColor=F7DF1E)
-![Chart.js](https://img.shields.io/badge/Chart.js-0D233A?style=for-the-badge&logo=chartdotjs&logoColor=FF6384)
+![HTML5](docs/badges/html5.svg)
+![CSS3](docs/badges/css3.svg)
+![JavaScript](docs/badges/javascript.svg)
+![Chart.js](docs/badges/chart-js.svg)
 
 </div>
 
@@ -29,4 +29,4 @@ Basta con abrir `index.html` en el navegador; no requiere instalación ni servid
 
 Desarrollado por **Sneider Araque**.
 
-[![GitHub](https://img.shields.io/badge/GitHub-Sneider22-0D233A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sneider22)
+[![GitHub](docs/badges/github-sneider22.svg)](https://github.com/Sneider22)
